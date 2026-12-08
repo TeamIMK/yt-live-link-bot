@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -58,23 +58,23 @@
   <div id="app" style="display:none">
     <!-- NEW EVENT -->
     <div class="card">
-      <h2>➕ Naya Event</h2>
-      <label>Event ka naam</label>
+      <h2>➕ New Event</h2>
+      <label>Event name</label>
       <input type="text" id="evName" placeholder="Monday Live" />
-      <label>Kis din live hota hai?</label>
+      <label>Live days</label>
       <div class="days" id="evDays"></div>
       <div class="row">
-        <div><label>Live start time (India)</label><input type="time" id="evTime" value="19:00" /></div>
-        <div><label>± Kitne minute aage/peeche chalega</label><input type="number" id="evWindow" value="60" min="5" /></div>
-        <div><label>Title me word (optional)</label><input type="text" id="evKeyword" placeholder="jaise: Masterclass" /></div>
+        <div><label>Live start time (IST)</label><input type="time" id="evTime" value="19:00" /></div>
+        <div><label>Start window (± minutes)</label><input type="number" id="evWindow" value="60" min="5" /></div>
+        <div><label>Title keyword (optional)</label><input type="text" id="evKeyword" placeholder="e.g. Masterclass" /></div>
       </div>
-      <div style="margin-top:12px"><button id="addEventBtn">Event banao</button></div>
+      <div style="margin-top:12px"><button id="addEventBtn">Create event</button></div>
     </div>
 
     <div id="events"></div>
 
     <div class="card">
-      <h2>📜 Recently bheje gaye messages</h2>
+      <h2>📜 Recently sent messages</h2>
       <div id="log" class="hint">Loading…</div>
     </div>
   </div>
@@ -82,20 +82,20 @@
 <div id="toast"></div>
 
 <script>
-// ====== SIRF YE 2 LINES BADLEIN (Supabase > Project Settings > API) ======
+// ====== Supabase project (Project Settings > API) ======
 const SUPABASE_URL = "https://uamwiqmnjbjthjyggapj.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbXdpcW1uamJqdGhqeWdnYXBqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDAwMzIsImV4cCI6MjExMjI3NjAzMn0.TccODpZrJnLdjHhWgyysFmcr8fMmk4EsZ6Y-_78KNJE";
 // =========================================================================
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const DAYS_HI = ["Ravivar","Somvar","Mangalvar","Budhvar","Guruvar","Shukravar","Shanivar"];
+const DAYS_HI = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => el.style.display = "none", 2500); }
 function fmtTime(t) { if (!t) return ""; const [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${ap}`; }
-function fmtOffset(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h} ghanta${m ? " " + m + " min" : ""}` : `${m} min`; }
+function fmtOffset(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h} hr${m ? " " + m + " min" : ""}` : `${m} min`; }
 
 $("evDays").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${i===1?"checked":""}/> ${d}</label>`).join("");
 
@@ -109,7 +109,7 @@ async function init() {
 }
 $("loginBtn").onclick = async () => {
   const { error } = await sb.auth.signInWithPassword({ email: $("email").value, password: $("password").value });
-  if (error) return toast("Login fail: " + error.message);
+  if (error) return toast("Login failed: " + error.message);
   init();
 };
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); init(); };
@@ -118,8 +118,8 @@ $("logoutBtn").onclick = async () => { await sb.auth.signOut(); init(); };
 $("addEventBtn").onclick = async () => {
   const days = [...document.querySelectorAll("#evDays input:checked")].map(x => +x.value);
   const name = $("evName").value.trim();
-  if (!name) return toast("Event ka naam daalein");
-  if (!days.length) return toast("Kam se kam ek din chunein");
+  if (!name) return toast("Please enter an event name");
+  if (!days.length) return toast("Please select at least one day");
   const { error } = await sb.from("events").insert({
     name, days_of_week: days, start_time_ist: $("evTime").value,
     window_minutes: +$("evWindow").value || 60,
@@ -127,7 +127,7 @@ $("addEventBtn").onclick = async () => {
   });
   if (error) return toast(error.message);
   $("evName").value = ""; $("evKeyword").value = "";
-  toast("Event ban gaya ✅"); loadAll();
+  toast("Event created ✅"); loadAll();
 };
 
 async function loadAll() {
@@ -139,26 +139,26 @@ async function loadAll() {
 
   const general = msgs.filter(m => m.event_id == null);
   const blocks = events.map(ev => eventCard(ev, msgs.filter(m => m.event_id === ev.id)));
-  if (general.length) blocks.push(eventCard({ id: null, name: "Har live me (kisi event se nahi juda)", general: true }, general));
-  $("events").innerHTML = blocks.join("") || `<div class="card hint">Abhi koi event nahi hai. Upar se banaiye.</div>`;
+  if (general.length) blocks.push(eventCard({ id: null, name: "Every live (not linked to an event)", general: true }, general));
+  $("events").innerHTML = blocks.join("") || `<div class="card hint">No events yet. Create one above.</div>`;
   loadLog();
 }
 
 function eventCard(ev, msgs) {
-  const meta = ev.general ? "Ye messages har live me jayenge"
-    : `${ev.days_of_week.map(d => DAYS_HI[d]).join(", ")} • ${fmtTime(ev.start_time_ist)} • ±${ev.window_minutes} min${ev.title_keyword ? ` • title me "${esc(ev.title_keyword)}"` : ""}`;
+  const meta = ev.general ? "These messages are sent in every live"
+    : `${ev.days_of_week.map(d => DAYS_HI[d]).join(", ")} • ${fmtTime(ev.start_time_ist)} • ±${ev.window_minutes} min${ev.title_keyword ? ` • title contains "${esc(ev.title_keyword)}"` : ""}`;
   const list = msgs.map(m => {
-    const when = m.fixed_time_ist ? `<span class="pill">${fmtTime(m.fixed_time_ist)} pe</span>`
-      : `<span class="pill">Start ke ${fmtOffset(m.offset_minutes)} baad</span>${m.repeat_every_minutes ? `<span class="pill">fir har ${m.repeat_every_minutes} min</span>` : ""}`;
+    const when = m.fixed_time_ist ? `<span class="pill">At ${fmtTime(m.fixed_time_ist)}</span>`
+      : `<span class="pill">${fmtOffset(m.offset_minutes)} after start</span>${m.repeat_every_minutes ? `<span class="pill">then every ${m.repeat_every_minutes} min</span>` : ""}`;
     MSGS[m.id] = m;
     return `<div class="msg ${m.active ? "" : "off"}" id="msg_${m.id}">
       <div><div>${when}${m.active ? "" : `<span class="pill" style="background:#eee;color:#555">paused</span>`}</div><div class="t">${esc(m.message)}</div></div>
       <div class="actions">
         <button class="ghost small" onclick="editMsg(${m.id})">✏️ Edit</button>
-        <button class="ghost small" onclick="toggle('link_schedules',${m.id},${!m.active})">${m.active ? "Pause" : "Chalu"}</button>
+        <button class="ghost small" onclick="toggle('link_schedules',${m.id},${!m.active})">${m.active ? "Pause" : "Resume"}</button>
         <button class="ghost small" onclick="del('link_schedules',${m.id})">🗑</button>
       </div></div>`;
-  }).join("") || `<div class="msg hint">Abhi koi message nahi.</div>`;
+  }).join("") || `<div class="msg hint">No messages yet.</div>`;
 
   const k = ev.id ?? "g";
   if (!ev.general) EVENTS[ev.id] = ev;
@@ -167,28 +167,28 @@ function eventCard(ev, msgs) {
       <div><h3>📅 ${esc(ev.name)}</h3><div class="meta">${meta}</div></div>
       ${ev.general ? "" : `<div class="actions">
         <button class="ghost small" onclick="editEvent(${ev.id})">✏️ Edit</button>
-        <button class="ghost small" onclick="toggle('events',${ev.id},${!ev.active})">${ev.active ? "Pause" : "Chalu"}</button>
+        <button class="ghost small" onclick="toggle('events',${ev.id},${!ev.active})">${ev.active ? "Pause" : "Resume"}</button>
         <button class="ghost small" onclick="del('events',${ev.id})">🗑</button></div>`}
     </div>
     ${list}
     <details>
-      <summary>+ Message / link jodo</summary>
+      <summary>+ Add message / link</summary>
       <label>Message (max 200 characters)</label>
-      <textarea id="m_${k}" maxlength="200" placeholder="🔥 Course join karein: https://..."></textarea>
+      <textarea id="m_${k}" maxlength="200" placeholder="🔥 Join the course: https://..."></textarea>
       <div class="row">
-        <div><label>Kab bhejna hai?</label>
+        <div><label>When to send?</label>
           <select id="type_${k}" onchange="swap('${k}')" style="width:100%;padding:9px;border-radius:8px;border:1px solid #ccc">
-            <option value="offset">Live start ke itne time baad</option>
-            <option value="fixed">Fixed time pe</option>
+            <option value="offset">After live starts</option>
+            <option value="fixed">At a fixed time</option>
           </select></div>
         <div id="off_${k}" class="row" style="gap:6px">
-          <div><label>Ghante</label><input type="number" id="h_${k}" value="1" min="0" /></div>
-          <div><label>Minute</label><input type="number" id="mi_${k}" value="30" min="0" max="59" /></div>
-          <div><label>Repeat har (min)</label><input type="number" id="r_${k}" placeholder="khaali = ek baar" min="5" /></div>
+          <div><label>Hours</label><input type="number" id="h_${k}" value="1" min="0" /></div>
+          <div><label>Minutes</label><input type="number" id="mi_${k}" value="30" min="0" max="59" /></div>
+          <div><label>Repeat every (min)</label><input type="number" id="r_${k}" placeholder="empty = once" min="5" /></div>
         </div>
-        <div id="fix_${k}" style="display:none"><label>Time (India)</label><input type="time" id="ft_${k}" value="20:30" /></div>
+        <div id="fix_${k}" style="display:none"><label>Time (IST)</label><input type="time" id="ft_${k}" value="20:30" /></div>
       </div>
-      <div style="margin-top:10px"><button onclick="addMsg(${ev.id ?? "null"}, '${k}')">Message save karo</button></div>
+      <div style="margin-top:10px"><button onclick="addMsg(${ev.id ?? "null"}, '${k}')">Save message</button></div>
     </details>
   </div>`;
 }
@@ -205,17 +205,17 @@ window.editMsg = (id) => {
     <label>Message (max 200 characters)</label>
     <textarea id="em_${id}" maxlength="200">${esc(m.message)}</textarea>
     <div class="row">
-      <div><label>Kab bhejna hai?</label>
+      <div><label>When to send?</label>
         <select id="etype_${id}" onchange="eswap(${id})" style="width:100%;padding:9px;border-radius:8px;border:1px solid #ccc">
-          <option value="offset" ${fixed ? "" : "selected"}>Live start ke itne time baad</option>
-          <option value="fixed" ${fixed ? "selected" : ""}>Fixed time pe</option>
+          <option value="offset" ${fixed ? "" : "selected"}>After live starts</option>
+          <option value="fixed" ${fixed ? "selected" : ""}>At a fixed time</option>
         </select></div>
       <div id="eoff_${id}" class="row" style="gap:6px;${fixed ? "display:none" : ""}">
-        <div><label>Ghante</label><input type="number" id="eh_${id}" value="${h}" min="0" /></div>
-        <div><label>Minute</label><input type="number" id="emi_${id}" value="${mi}" min="0" max="59" /></div>
-        <div><label>Repeat har (min)</label><input type="number" id="er_${id}" value="${m.repeat_every_minutes ?? ""}" placeholder="khaali = ek baar" min="5" /></div>
+        <div><label>Hours</label><input type="number" id="eh_${id}" value="${h}" min="0" /></div>
+        <div><label>Minutes</label><input type="number" id="emi_${id}" value="${mi}" min="0" max="59" /></div>
+        <div><label>Repeat every (min)</label><input type="number" id="er_${id}" value="${m.repeat_every_minutes ?? ""}" placeholder="empty = once" min="5" /></div>
       </div>
-      <div id="efix_${id}" style="${fixed ? "" : "display:none"}"><label>Time (India)</label><input type="time" id="eft_${id}" value="${(m.fixed_time_ist || "20:30").slice(0,5)}" /></div>
+      <div id="efix_${id}" style="${fixed ? "" : "display:none"}"><label>Time (IST)</label><input type="time" id="eft_${id}" value="${(m.fixed_time_ist || "20:30").slice(0,5)}" /></div>
     </div>
     <div style="margin-top:10px;display:flex;gap:8px">
       <button onclick="saveMsg(${id})">Save</button>
@@ -229,7 +229,7 @@ window.eswap = (id) => {
 };
 window.saveMsg = async (id) => {
   const message = $("em_" + id).value.trim();
-  if (!message) return toast("Message likhiye");
+  if (!message) return toast("Please write a message");
   const row = { message, name: message.slice(0, 40), offset_minutes: null, repeat_every_minutes: null, fixed_time_ist: null };
   if ($("etype_" + id).value === "fixed") row.fixed_time_ist = $("eft_" + id).value;
   else {
@@ -238,7 +238,7 @@ window.saveMsg = async (id) => {
   }
   const { error } = await sb.from("link_schedules").update(row).eq("id", id);
   if (error) return toast(error.message);
-  toast("Message update ✅"); loadAll();
+  toast("Message updated ✅"); loadAll();
 };
 
 // ---------- EDIT EVENT ----------
@@ -246,13 +246,13 @@ window.editEvent = (id) => {
   const ev = EVENTS[id], el = $("evhead_" + id);
   el.style.display = "block";
   el.innerHTML = `
-    <label>Event ka naam</label><input type="text" id="en_${id}" value="${esc(ev.name)}" />
-    <label>Din</label>
+    <label>Event name</label><input type="text" id="en_${id}" value="${esc(ev.name)}" />
+    <label>Days</label>
     <div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" class="ed_${id}" value="${i}" ${ev.days_of_week.includes(i) ? "checked" : ""}/> ${d}</label>`).join("")}</div>
     <div class="row">
-      <div><label>Live start time (India)</label><input type="time" id="et_${id}" value="${ev.start_time_ist.slice(0,5)}" /></div>
-      <div><label>± Minute</label><input type="number" id="ew_${id}" value="${ev.window_minutes}" min="5" /></div>
-      <div><label>Title me word (optional)</label><input type="text" id="ek_${id}" value="${esc(ev.title_keyword || "")}" /></div>
+      <div><label>Live start time (IST)</label><input type="time" id="et_${id}" value="${ev.start_time_ist.slice(0,5)}" /></div>
+      <div><label>± Minutes</label><input type="number" id="ew_${id}" value="${ev.window_minutes}" min="5" /></div>
+      <div><label>Title keyword (optional)</label><input type="text" id="ek_${id}" value="${esc(ev.title_keyword || "")}" /></div>
     </div>
     <div style="margin-top:10px;display:flex;gap:8px">
       <button onclick="saveEvent(${id})">Save</button>
@@ -262,15 +262,15 @@ window.editEvent = (id) => {
 window.saveEvent = async (id) => {
   const days = [...document.querySelectorAll(".ed_" + id + ":checked")].map(x => +x.value);
   const name = $("en_" + id).value.trim();
-  if (!name) return toast("Event ka naam daalein");
-  if (!days.length) return toast("Kam se kam ek din chunein");
+  if (!name) return toast("Please enter an event name");
+  if (!days.length) return toast("Please select at least one day");
   const { error } = await sb.from("events").update({
     name, days_of_week: days, start_time_ist: $("et_" + id).value,
     window_minutes: +$("ew_" + id).value || 60,
     title_keyword: $("ek_" + id).value.trim() || null,
   }).eq("id", id);
   if (error) return toast(error.message);
-  toast("Event update ✅"); loadAll();
+  toast("Event updated ✅"); loadAll();
 };
 
 window.swap = (k) => {
@@ -281,7 +281,7 @@ window.swap = (k) => {
 
 window.addMsg = async (eventId, k) => {
   const message = $("m_" + k).value.trim();
-  if (!message) return toast("Message likhiye");
+  if (!message) return toast("Please write a message");
   const row = { event_id: eventId, message, name: message.slice(0, 40) };
   if ($("type_" + k).value === "fixed") {
     row.fixed_time_ist = $("ft_" + k).value;
@@ -291,7 +291,7 @@ window.addMsg = async (eventId, k) => {
   }
   const { error } = await sb.from("link_schedules").insert(row);
   if (error) return toast(error.message);
-  toast("Message save ✅"); loadAll();
+  toast("Message saved ✅"); loadAll();
 };
 
 window.toggle = async (table, id, active) => {
@@ -299,7 +299,7 @@ window.toggle = async (table, id, active) => {
   if (error) return toast(error.message); loadAll();
 };
 window.del = async (table, id) => {
-  if (!confirm(table === "events" ? "Event aur uske saare messages delete karein?" : "Ye message delete karein?")) return;
+  if (!confirm(table === "events" ? "Delete this event and all its messages?" : "Delete this message?")) return;
   const { error } = await sb.from(table).delete().eq("id", id);
   if (error) return toast(error.message); loadAll();
 };
@@ -308,8 +308,8 @@ async function loadLog() {
   const { data, error } = await sb.from("sent_log").select("sent_at, slot, link_schedules(message)").order("sent_at", { ascending: false }).limit(15);
   if (error) return ($("log").textContent = error.message);
   $("log").innerHTML = data.length
-    ? `<table><tr><th>Kab</th><th>Message</th></tr>${data.map(r => `<tr><td>${new Date(r.sent_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td><td>${esc(r.link_schedules?.message)}</td></tr>`).join("")}</table>`
-    : "Abhi tak koi message nahi gaya.";
+    ? `<table><tr><th>When</th><th>Message</th></tr>${data.map(r => `<tr><td>${new Date(r.sent_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td><td>${esc(r.link_schedules?.message)}</td></tr>`).join("")}</table>`
+    : "No messages sent yet.";
 }
 
 init();
