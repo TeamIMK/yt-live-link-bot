@@ -4,323 +4,527 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>IMK YT Live Link Bot — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  :root { --red:#e62117; --bg:#f6f6f7; --card:#fff; --muted:#666; --line:#e3e3e6; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:#111; }
-  header { background:#111; color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
-  header b { color:var(--red); }
-  main { max-width:900px; margin:20px auto; padding:0 16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
-  h2 { margin:0 0 12px; font-size:18px; }
-  h3 { margin:0; font-size:16px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:8px 0 4px; }
-  input[type=text], input[type=time], input[type=number], input[type=email], input[type=password], textarea {
-    width:100%; padding:9px 10px; border:1px solid #ccc; border-radius:8px; font:inherit; }
-  textarea { resize:vertical; min-height:56px; }
-  .row { display:flex; gap:12px; flex-wrap:wrap; }
-  .row > * { flex:1; min-width:120px; }
+  :root {
+    --bg:#f5f6f8; --panel:#fff; --ink:#0f172a; --ink2:#475569; --muted:#94a3b8; --line:#e5e7eb;
+    --side:#0f172a; --side2:#1e293b; --sideink:#cbd5e1;
+    --red:#dc2626; --redbg:#fef2f2; --green:#16a34a; --greenbg:#f0fdf4; --amber:#b45309; --amberbg:#fffbeb;
+    --radius:10px;
+  }
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:14px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  button, input, select, textarea { font:inherit; }
+  a { color:var(--red); }
+
+  /* ---------- Layout ---------- */
+  .shell { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; }
+  aside { background:var(--side); color:var(--sideink); display:flex; flex-direction:column; padding:20px 14px; position:sticky; top:0; height:100vh; }
+  .brand { display:flex; align-items:center; gap:10px; padding:0 8px 22px; }
+  .logo { width:34px; height:34px; border-radius:8px; background:var(--red); display:grid; place-items:center; flex:none; }
+  .logo svg { width:16px; height:16px; fill:#fff; }
+  .brand b { color:#fff; font-size:15px; display:block; line-height:1.2; }
+  .brand span { font-size:12px; color:var(--muted); }
+  nav a { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; color:var(--sideink); text-decoration:none; font-weight:500; margin-bottom:4px; }
+  nav a:hover { background:var(--side2); color:#fff; }
+  nav a.on { background:var(--side2); color:#fff; box-shadow:inset 3px 0 0 var(--red); }
+  nav svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; flex:none; }
+  .side-foot { margin-top:auto; border-top:1px solid var(--side2); padding:14px 8px 0; font-size:12px; }
+  .side-foot .who { color:#fff; word-break:break-all; margin-bottom:8px; }
+  .linkbtn { background:none; border:1px solid #334155; color:var(--sideink); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  .linkbtn:hover { color:#fff; border-color:#64748b; }
+
+  main { padding:28px clamp(16px,3vw,40px) 60px; max-width:1100px; width:100%; }
+  .page-head { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+  h1 { font-size:24px; margin:0; letter-spacing:-.01em; }
+  .sub { color:var(--ink2); margin:4px 0 0; }
+
+  /* ---------- Status bar ---------- */
+  .status { display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 16px; margin-bottom:20px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--muted); flex:none; }
+  .dot.ok { background:var(--green); } .dot.live { background:var(--red); animation:pulse 1.4s infinite; } .dot.err { background:var(--amber); }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .status .sep { width:1px; height:18px; background:var(--line); }
+  .status small { color:var(--ink2); }
+
+  /* ---------- Controls ---------- */
+  .btn { display:inline-flex; align-items:center; gap:6px; border:1px solid transparent; background:var(--red); color:#fff; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn:hover { filter:brightness(.95); }
+  .btn.sec { background:#fff; color:var(--ink); border-color:var(--line); }
+  .btn.sec:hover { background:#f8fafc; }
+  .btn.sm { padding:6px 10px; font-size:13px; font-weight:500; }
+  .btn.danger-armed { background:var(--red); color:#fff; border-color:var(--red); }
+  .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, nav a:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+  label { display:block; font-size:12px; font-weight:600; color:var(--ink2); margin:0 0 6px; }
+  input[type=text], input[type=email], input[type=password], input[type=number], input[type=time], select, textarea {
+    width:100%; height:40px; padding:8px 11px; border:1px solid #d1d5db; border-radius:8px; background:#fff; color:var(--ink); font-size:14px; }
+  textarea { height:auto; min-height:70px; resize:vertical; }
+  .grid { display:grid; gap:14px; }
+  .g2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .g3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .g4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
   .days { display:flex; gap:6px; flex-wrap:wrap; }
-  .days label { display:flex; align-items:center; gap:4px; margin:0; padding:6px 10px; border:1px solid #ccc; border-radius:20px; cursor:pointer; color:#111; }
-  button { background:var(--red); color:#fff; border:0; border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; }
-  button.ghost { background:transparent; color:#111; border:1px solid #ccc; }
-  button.small { padding:5px 10px; font-size:13px; }
-  .ev-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
-  .meta { color:var(--muted); font-size:13px; margin-top:4px; }
-  .msg { border-top:1px solid var(--line); padding:10px 0; display:flex; justify-content:space-between; gap:10px; align-items:center; }
-  .msg .t { font-size:14px; word-break:break-word; }
-  .pill { display:inline-block; background:#fdecea; color:var(--red); border-radius:12px; padding:2px 8px; font-size:12px; margin-right:6px; }
-  .off { opacity:.45; }
-  .actions { display:flex; gap:6px; flex-shrink:0; }
-  details summary { cursor:pointer; color:var(--red); font-size:14px; margin-top:10px; }
-  .hint { font-size:12px; color:var(--muted); }
-  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111; color:#fff; padding:10px 16px; border-radius:8px; display:none; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  td, th { text-align:left; padding:6px; border-bottom:1px solid var(--line); }
+  .days label { margin:0; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid #d1d5db; border-radius:999px; cursor:pointer; font-weight:500; color:var(--ink); }
+  .days input { margin:0; accent-color:var(--red); }
+  .days label:has(input:checked) { background:var(--redbg); border-color:#fca5a5; color:#991b1b; }
+  .hint { font-size:12px; color:var(--muted); margin-top:5px; }
+  .form-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; }
+
+  /* ---------- Cards ---------- */
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:16px; overflow:hidden; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .card-body { padding:18px; }
+  .ev-title { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .ev-title h3 { margin:0; font-size:16px; }
+  .meta { display:flex; gap:16px; flex-wrap:wrap; color:var(--ink2); font-size:13px; margin-top:6px; }
+  .meta span { display:inline-flex; align-items:center; gap:5px; }
+  .meta svg { width:14px; height:14px; stroke:var(--muted); fill:none; stroke-width:2; }
+  .actions { display:flex; gap:6px; flex-wrap:wrap; }
+  td .actions { flex-wrap:nowrap; }
+  .badge { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; white-space:nowrap; }
+  .b-active, .b-sent { background:var(--greenbg); color:var(--green); }
+  .b-paused { background:#f1f5f9; color:#64748b; }
+  .b-failed { background:var(--redbg); color:var(--red); }
+  .b-error { background:var(--amberbg); color:var(--amber); }
+  .b-time { background:#eff6ff; color:#1d4ed8; font-weight:500; }
+
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; font-weight:600; color:var(--ink2); background:#f8fafc; padding:10px 18px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:12px 18px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  td.msgtext { word-break:break-word; }
+  td.nowrap { white-space:nowrap; }
+  tr.off td { color:var(--muted); }
+  .edit-row td { background:#fafafa; }
+  .empty { padding:28px 18px; text-align:center; color:var(--muted); }
+  .add-msg { border-top:1px solid var(--line); padding:14px 18px; background:#fcfcfd; }
+  .err { color:var(--red); font-size:13px; word-break:break-word; }
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .chip { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font-weight:500; color:var(--ink2); }
+  .chip.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .scroll { overflow-x:auto; }
+  .hidden { display:none !important; }
+
+  /* ---------- Login ---------- */
+  .login-wrap { min-height:100vh; display:grid; place-items:center; padding:20px; }
+  .login { width:100%; max-width:380px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:28px; }
+  .login .brand { padding:0 0 20px; } .login .brand b { color:var(--ink); }
+
+  #toast { position:fixed; bottom:20px; right:20px; background:var(--ink); color:#fff; padding:11px 16px; border-radius:8px; display:none; z-index:10; box-shadow:0 8px 24px rgba(0,0,0,.15); }
+
+  @media (max-width:820px) {
+    .shell { grid-template-columns:1fr; }
+    aside { position:static; height:auto; flex-direction:row; align-items:center; flex-wrap:wrap; gap:8px; padding:12px; }
+    .brand { padding:0 8px 0 0; } .brand span { display:none; }
+    nav { display:flex; gap:4px; } nav a { margin:0; padding:8px 10px; }
+    .side-foot { margin:0 0 0 auto; border:0; padding:0; } .side-foot .who { display:none; }
+    .g3, .g4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media (max-width:700px) {
+    .stack thead { display:none; }
+    .stack tr { display:block; padding:12px 16px; border-bottom:1px solid var(--line); }
+    .stack tr:last-child { border-bottom:0; }
+    .stack td { display:block; border:0; padding:3px 0; }
+    .stack td.empty { padding:16px 0; }
+    .stack td .actions { justify-content:flex-start !important; margin-top:6px; }
+    .stack td[data-l]::before { content:attr(data-l) ": "; color:var(--muted); font-size:12px; }
+    .stack tr.edit-row td { padding:4px 0; }
+  }
+  @media (max-width:560px) {
+    .g2, .g3, .g4 { grid-template-columns:1fr; }
+  }
+  @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 </style>
 </head>
 <body>
-<header>
-  <div>▶ <b>IMK YT</b> Live Link Bot</div>
-  <button class="ghost small" id="logoutBtn" style="display:none;color:#fff;border-color:#555">Logout</button>
-</header>
 
-<main>
-  <!-- LOGIN -->
-  <div class="card" id="loginCard" style="display:none; max-width:380px; margin:40px auto;">
-    <h2>Admin Login</h2>
-    <label>Email</label><input type="email" id="email" />
-    <label>Password</label><input type="password" id="password" />
-    <div style="margin-top:12px"><button id="loginBtn">Login</button></div>
-  </div>
+<!-- ============ LOGIN ============ -->
+<div class="login-wrap hidden" id="loginView">
+  <form class="login" id="loginForm">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+      <div><b>IMK YT Live Link Bot</b><span>Admin sign in</span></div>
+    </div>
+    <div class="grid">
+      <div><label for="email">Email</label><input type="email" id="email" autocomplete="username" required /></div>
+      <div><label for="password">Password</label><input type="password" id="password" autocomplete="current-password" required /></div>
+      <button class="btn" type="submit" style="justify-content:center">Sign in</button>
+    </div>
+  </form>
+</div>
 
-  <div id="app" style="display:none">
-    <!-- NEW EVENT -->
-    <div class="card">
-      <h2>➕ New Event</h2>
-      <label>Event name</label>
-      <input type="text" id="evName" placeholder="Monday Live" />
-      <label>Live days</label>
-      <div class="days" id="evDays"></div>
-      <div class="row">
-        <div><label>Live start time (IST)</label><input type="time" id="evTime" value="19:00" /></div>
-        <div><label>Start window (± minutes)</label><input type="number" id="evWindow" value="60" min="5" /></div>
-        <div><label>Title keyword (optional)</label><input type="text" id="evKeyword" placeholder="e.g. Masterclass" /></div>
+<!-- ============ APP ============ -->
+<div class="shell hidden" id="appView">
+  <aside>
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
+      <div><b>IMK YT</b><span>Live Link Bot</span></div>
+    </div>
+    <nav>
+      <a href="#events" id="navEvents">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Events
+      </a>
+      <a href="#logs" id="navLogs">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Logs
+      </a>
+    </nav>
+    <div class="side-foot">
+      <div class="who" id="who"></div>
+      <button class="linkbtn" id="logoutBtn">Sign out</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- Bot status -->
+    <div class="status" id="statusBar">
+      <span class="dot" id="stDot"></span><b id="stText">Checking bot…</b>
+      <span class="sep"></span><small id="stRun"></small>
+      <span id="stLive"></span>
+    </div>
+
+    <!-- ===== EVENTS ===== -->
+    <section id="eventsView">
+      <div class="page-head">
+        <div><h1>Events</h1><p class="sub">Recurring lives and the chat messages sent during them.</p></div>
+        <button class="btn" id="newEventBtn">+ New event</button>
       </div>
-      <div style="margin-top:12px"><button id="addEventBtn">Create event</button></div>
-    </div>
 
-    <div id="events"></div>
+      <div class="card hidden" id="newEventCard">
+        <div class="card-head"><h3 style="margin:0;font-size:16px">New event</h3></div>
+        <div class="card-body" id="newEventForm"></div>
+      </div>
 
-    <div class="card">
-      <h2>📜 Recently sent messages</h2>
-      <div id="log" class="hint">Loading…</div>
-    </div>
-  </div>
-</main>
+      <div id="eventsList"></div>
+    </section>
+
+    <!-- ===== LOGS ===== -->
+    <section id="logsView" class="hidden">
+      <div class="page-head">
+        <div><h1>Logs</h1><p class="sub">Every message the bot sent or tried to send, and any errors.</p></div>
+        <div class="toolbar" id="logFilters">
+          <button class="chip on" data-f="all">All</button>
+          <button class="chip" data-f="sent">Sent</button>
+          <button class="chip" data-f="failed">Failed</button>
+          <button class="chip" data-f="error">Errors</button>
+          <button class="btn sec sm" id="refreshLogs">Refresh</button>
+        </div>
+      </div>
+      <div class="card"><div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Time (IST)</th><th>Status</th><th>Event</th><th>Message</th><th>Live</th></tr></thead>
+          <tbody id="logRows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div></div>
+    </section>
+  </main>
+</div>
 <div id="toast"></div>
 
 <script>
-// ====== Supabase project (Project Settings > API) ======
+{
 const SUPABASE_URL = "https://uamwiqmnjbjthjyggapj.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbXdpcW1uamJqdGhqeWdnYXBqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDAwMzIsImV4cCI6MjExMjI3NjAzMn0.TccODpZrJnLdjHhWgyysFmcr8fMmk4EsZ6Y-_78KNJE";
-// =========================================================================
-
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+window.sb = sb;
+
 const DAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const DAYS_HI = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const DAYS_FULL = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICON = {
+  cal: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>',
+  clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  win: '<svg viewBox="0 0 24 24"><path d="M5 12h14M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+};
+let EVENTS = [], MSGS = [], LOGS = [], logFilter = "all";
 
-function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => el.style.display = "none", 2500); }
-function fmtTime(t) { if (!t) return ""; const [h, m] = t.split(":").map(Number); const ap = h >= 12 ? "PM" : "AM"; return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${ap}`; }
+function toast(t) { const el = $("toast"); el.textContent = t; el.style.display = "block"; clearTimeout(el._t); el._t = setTimeout(() => el.style.display = "none", 2600); }
+function fmtTime(t) { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2,"0")} ${h >= 12 ? "PM" : "AM"}`; }
 function fmtOffset(min) { const h = Math.floor(min / 60), m = min % 60; return h ? `${h} hr${m ? " " + m + " min" : ""}` : `${m} min`; }
+function fmtDate(iso) { return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }); }
+function ago(iso) { const s = Math.round((Date.now() - new Date(iso)) / 1000); if (s < 60) return `${s}s ago`; if (s < 3600) return `${Math.round(s/60)} min ago`; return `${Math.round(s/3600)} hr ago`; }
+function daysText(arr) { const a = [...arr].sort(); if (a.length === 7) return "Every day"; if (a.join() === "1,2,3,4,5") return "Mon – Fri"; return a.map(d => a.length > 2 ? DAYS[d] : DAYS_FULL[d]).join(", "); }
 
-$("evDays").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${i===1?"checked":""}/> ${d}</label>`).join("");
-
-// ---------- AUTH ----------
+/* ---------------- Auth ---------------- */
 async function init() {
   const { data: { session } } = await sb.auth.getSession();
-  $("loginCard").style.display = session ? "none" : "block";
-  $("app").style.display = session ? "block" : "none";
-  $("logoutBtn").style.display = session ? "inline-block" : "none";
-  if (session) { loadAll(); }
+  $("loginView").classList.toggle("hidden", !!session);
+  $("appView").classList.toggle("hidden", !session);
+  if (!session) return;
+  $("who").textContent = session.user.email;
+  route(); loadStatus(); loadEvents();
 }
-$("loginBtn").onclick = async () => {
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
   const { error } = await sb.auth.signInWithPassword({ email: $("email").value, password: $("password").value });
-  if (error) return toast("Login failed: " + error.message);
+  if (error) return toast("Sign in failed: " + error.message);
   init();
-};
+});
 $("logoutBtn").onclick = async () => { await sb.auth.signOut(); init(); };
 
-// ---------- EVENTS ----------
-$("addEventBtn").onclick = async () => {
-  const days = [...document.querySelectorAll("#evDays input:checked")].map(x => +x.value);
-  const name = $("evName").value.trim();
-  if (!name) return toast("Please enter an event name");
-  if (!days.length) return toast("Please select at least one day");
-  const { error } = await sb.from("events").insert({
-    name, days_of_week: days, start_time_ist: $("evTime").value,
-    window_minutes: +$("evWindow").value || 60,
-    title_keyword: $("evKeyword").value.trim() || null,
-  });
-  if (error) return toast(error.message);
-  $("evName").value = ""; $("evKeyword").value = "";
-  toast("Event created ✅"); loadAll();
+/* ---------------- Routing ---------------- */
+function route() {
+  const v = location.hash === "#logs" ? "logs" : "events";
+  $("eventsView").classList.toggle("hidden", v !== "events");
+  $("logsView").classList.toggle("hidden", v !== "logs");
+  $("navEvents").classList.toggle("on", v === "events");
+  $("navLogs").classList.toggle("on", v === "logs");
+  if (v === "logs") loadLogs();
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------- Bot status ---------------- */
+async function loadStatus() {
+  const { data } = await sb.from("bot_status").select("*").eq("id", 1).maybeSingle();
+  const dot = $("stDot");
+  if (!data || !data.last_run) { dot.className = "dot"; $("stText").textContent = "Bot has not run yet"; $("stRun").textContent = ""; $("stLive").innerHTML = ""; return; }
+  const stale = Date.now() - new Date(data.last_run) > 6 * 60000;
+  if (data.last_error) { dot.className = "dot err"; $("stText").textContent = "Bot error"; }
+  else if (stale) { dot.className = "dot err"; $("stText").textContent = "Bot not checking"; }
+  else if (data.is_live) { dot.className = "dot live"; $("stText").textContent = "Live now"; }
+  else { dot.className = "dot ok"; $("stText").textContent = "Bot running · not live"; }
+  $("stRun").textContent = "Last check " + ago(data.last_run);
+  $("stLive").innerHTML = data.last_error ? `<span class="err">${esc(data.last_error)}</span>`
+    : data.is_live && data.live_id ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(data.live_id)}" target="_blank" rel="noopener">${esc(data.live_title || "Open live")}</a>` : "";
+}
+setInterval(() => { if (!$("appView").classList.contains("hidden")) loadStatus(); }, 30000);
+
+/* ---------------- Event form (new + edit) ---------------- */
+function eventForm(ev, id) {
+  const d = ev || { name: "", days_of_week: [1], start_time_ist: "19:00", window_minutes: 60, title_keyword: "" };
+  return `
+    <div class="grid">
+      <div><label>Event name</label><input type="text" id="${id}_name" value="${esc(d.name)}" placeholder="e.g. Monday Live" /></div>
+      <div><label>Live days</label><div class="days">${DAYS.map((x, i) => `<label><input type="checkbox" class="${id}_day" value="${i}" ${d.days_of_week.includes(i) ? "checked" : ""}/>${x}</label>`).join("")}</div></div>
+      <div class="grid g3">
+        <div><label>Start time (IST)</label><input type="time" id="${id}_time" value="${d.start_time_ist.slice(0,5)}" /></div>
+        <div><label>Start window (± min)</label><input type="number" id="${id}_win" value="${d.window_minutes}" min="5" />
+          <div class="hint">Live can start this early/late and still match.</div></div>
+        <div><label>Title keyword (optional)</label><input type="text" id="${id}_kw" value="${esc(d.title_keyword || "")}" placeholder="e.g. Masterclass" />
+          <div class="hint">Only match lives whose title contains this.</div></div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn sec" data-act="cancel-ev">Cancel</button>
+      <button class="btn" data-act="save-ev" data-id="${ev ? ev.id : ""}" data-form="${id}">${ev ? "Save changes" : "Create event"}</button>
+    </div>`;
+}
+function readEventForm(id) {
+  return {
+    name: $(id + "_name").value.trim(),
+    days_of_week: [...document.querySelectorAll("." + id + "_day:checked")].map(x => +x.value),
+    start_time_ist: $(id + "_time").value,
+    window_minutes: +$(id + "_win").value || 60,
+    title_keyword: $(id + "_kw").value.trim() || null,
+  };
+}
+$("newEventBtn").onclick = () => {
+  $("newEventForm").innerHTML = eventForm(null, "nev");
+  $("newEventCard").classList.remove("hidden");
+  $("nev_name").focus();
 };
 
-async function loadAll() {
-  const [{ data: events, error: e1 }, { data: msgs, error: e2 }] = await Promise.all([
+/* ---------------- Message form ---------------- */
+function msgForm(m, id) {
+  const fixed = !!(m && m.fixed_time_ist);
+  const off = m?.offset_minutes ?? 90;
+  return `
+    <div class="grid">
+      <div><label>Message (max 200 characters)</label><textarea id="${id}_text" maxlength="200" placeholder="🔥 Join the course: https://...">${esc(m?.message || "")}</textarea></div>
+      <div class="grid g4">
+        <div><label>When to send</label>
+          <select id="${id}_type" data-act="type" data-form="${id}">
+            <option value="offset" ${fixed ? "" : "selected"}>After live starts</option>
+            <option value="fixed" ${fixed ? "selected" : ""}>At a fixed time</option>
+          </select></div>
+        <div class="${id}_off ${fixed ? "hidden" : ""}"><label>Hours</label><input type="number" id="${id}_h" value="${Math.floor(off/60)}" min="0" /></div>
+        <div class="${id}_off ${fixed ? "hidden" : ""}"><label>Minutes</label><input type="number" id="${id}_m" value="${off%60}" min="0" max="59" /></div>
+        <div class="${id}_off ${fixed ? "hidden" : ""}"><label>Repeat every (min)</label><input type="number" id="${id}_r" value="${m?.repeat_every_minutes ?? ""}" min="5" placeholder="Once" /></div>
+        <div class="${id}_fix ${fixed ? "" : "hidden"}"><label>Time (IST)</label><input type="time" id="${id}_ft" value="${(m?.fixed_time_ist || "20:30").slice(0,5)}" /></div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn sec" data-act="cancel-msg">Cancel</button>
+      <button class="btn" data-act="save-msg" data-id="${m?.id ?? ""}" data-ev="${m?.event_id ?? ""}" data-form="${id}">${m?.id ? "Save changes" : "Add message"}</button>
+    </div>`;
+}
+function readMsgForm(id) {
+  const message = $(id + "_text").value.trim();
+  const row = { message, name: message.slice(0, 40), offset_minutes: null, repeat_every_minutes: null, fixed_time_ist: null };
+  if ($(id + "_type").value === "fixed") row.fixed_time_ist = $(id + "_ft").value;
+  else {
+    row.offset_minutes = (+$(id + "_h").value || 0) * 60 + (+$(id + "_m").value || 0);
+    const r = +$(id + "_r").value; if (r) row.repeat_every_minutes = r;
+  }
+  return row;
+}
+
+/* ---------------- Events list ---------------- */
+async function loadEvents() {
+  const [e1, e2] = await Promise.all([
     sb.from("events").select("*").order("id"),
     sb.from("link_schedules").select("*").order("offset_minutes", { nullsFirst: false }),
   ]);
-  if (e1 || e2) return toast((e1 || e2).message);
-
-  const general = msgs.filter(m => m.event_id == null);
-  const blocks = events.map(ev => eventCard(ev, msgs.filter(m => m.event_id === ev.id)));
-  if (general.length) blocks.push(eventCard({ id: null, name: "Every live (not linked to an event)", general: true }, general));
-  $("events").innerHTML = blocks.join("") || `<div class="card hint">No events yet. Create one above.</div>`;
-  loadLog();
+  if (e1.error || e2.error) return toast((e1.error || e2.error).message);
+  EVENTS = e1.data; MSGS = e2.data;
+  renderEvents();
 }
-
-function eventCard(ev, msgs) {
-  const meta = ev.general ? "These messages are sent in every live"
-    : `${ev.days_of_week.map(d => DAYS_HI[d]).join(", ")} • ${fmtTime(ev.start_time_ist)} • ±${ev.window_minutes} min${ev.title_keyword ? ` • title contains "${esc(ev.title_keyword)}"` : ""}`;
-  const list = msgs.map(m => {
-    const when = m.fixed_time_ist ? `<span class="pill">At ${fmtTime(m.fixed_time_ist)}</span>`
-      : `<span class="pill">${fmtOffset(m.offset_minutes)} after start</span>${m.repeat_every_minutes ? `<span class="pill">then every ${m.repeat_every_minutes} min</span>` : ""}`;
-    MSGS[m.id] = m;
-    return `<div class="msg ${m.active ? "" : "off"}" id="msg_${m.id}">
-      <div><div>${when}${m.active ? "" : `<span class="pill" style="background:#eee;color:#555">paused</span>`}</div><div class="t">${esc(m.message)}</div></div>
-      <div class="actions">
-        <button class="ghost small" onclick="editMsg(${m.id})">✏️ Edit</button>
-        <button class="ghost small" onclick="toggle('link_schedules',${m.id},${!m.active})">${m.active ? "Pause" : "Resume"}</button>
-        <button class="ghost small" onclick="del('link_schedules',${m.id},this)">🗑</button>
-      </div></div>`;
-  }).join("") || `<div class="msg hint">No messages yet.</div>`;
-
+function whenText(m) {
+  if (m.fixed_time_ist) return `<span class="badge b-time">At ${fmtTime(m.fixed_time_ist)}</span>`;
+  return `<span class="badge b-time">${fmtOffset(m.offset_minutes)} after start</span>${m.repeat_every_minutes ? ` <span class="badge b-time">every ${m.repeat_every_minutes} min</span>` : ""}`;
+}
+function msgRows(list, evKey) {
+  if (!list.length) return `<tr><td colspan="4" class="empty">No messages yet.</td></tr>`;
+  return list.map(m => `
+    <tr class="${m.active ? "" : "off"}" id="mrow_${m.id}">
+      <td class="nowrap">${whenText(m)}</td>
+      <td class="msgtext">${esc(m.message)}</td>
+      <td class="nowrap"><span class="badge ${m.active ? "b-active" : "b-paused"}">${m.active ? "Active" : "Paused"}</span></td>
+      <td class="nowrap"><div class="actions" style="justify-content:flex-end">
+        <button class="btn sec sm" data-act="edit-msg" data-id="${m.id}">Edit</button>
+        <button class="btn sec sm" data-act="toggle" data-t="link_schedules" data-id="${m.id}" data-v="${!m.active}">${m.active ? "Pause" : "Resume"}</button>
+        <button class="btn sec sm" data-act="del" data-t="link_schedules" data-id="${m.id}">Delete</button>
+      </div></td>
+    </tr>`).join("");
+}
+function eventCard(ev, list) {
   const k = ev.id ?? "g";
-  if (!ev.general) EVENTS[ev.id] = ev;
-  return `<div class="card ${ev.active === false ? "off" : ""}">
-    <div class="ev-head" id="evhead_${k}">
-      <div><h3>📅 ${esc(ev.name)}</h3><div class="meta">${meta}</div></div>
-      ${ev.general ? "" : `<div class="actions">
-        <button class="ghost small" onclick="editEvent(${ev.id})">✏️ Edit</button>
-        <button class="ghost small" onclick="toggle('events',${ev.id},${!ev.active})">${ev.active ? "Pause" : "Resume"}</button>
-        <button class="ghost small" onclick="del('events',${ev.id},this)">🗑</button></div>`}
-    </div>
-    ${list}
-    <details>
-      <summary>+ Add message / link</summary>
-      <label>Message (max 200 characters)</label>
-      <textarea id="m_${k}" maxlength="200" placeholder="🔥 Join the course: https://..."></textarea>
-      <div class="row">
-        <div><label>When to send?</label>
-          <select id="type_${k}" onchange="swap('${k}')" style="width:100%;padding:9px;border-radius:8px;border:1px solid #ccc">
-            <option value="offset">After live starts</option>
-            <option value="fixed">At a fixed time</option>
-          </select></div>
-        <div id="off_${k}" class="row" style="gap:6px">
-          <div><label>Hours</label><input type="number" id="h_${k}" value="1" min="0" /></div>
-          <div><label>Minutes</label><input type="number" id="mi_${k}" value="30" min="0" max="59" /></div>
-          <div><label>Repeat every (min)</label><input type="number" id="r_${k}" placeholder="empty = once" min="5" /></div>
+  const head = ev.general
+    ? `<div><div class="ev-title"><h3>Every live</h3></div><div class="meta"><span>Not linked to an event · sent in every live</span></div></div>`
+    : `<div>
+        <div class="ev-title"><h3>${esc(ev.name)}</h3><span class="badge ${ev.active ? "b-active" : "b-paused"}">${ev.active ? "Active" : "Paused"}</span></div>
+        <div class="meta">
+          <span>${ICON.cal}${daysText(ev.days_of_week)}</span>
+          <span>${ICON.clock}${fmtTime(ev.start_time_ist)} IST</span>
+          <span>${ICON.win}± ${ev.window_minutes} min</span>
+          ${ev.title_keyword ? `<span>${ICON.tag}Title has “${esc(ev.title_keyword)}”</span>` : ""}
         </div>
-        <div id="fix_${k}" style="display:none"><label>Time (IST)</label><input type="time" id="ft_${k}" value="20:30" /></div>
       </div>
-      <div style="margin-top:10px"><button onclick="addMsg(${ev.id ?? "null"}, '${k}')">Save message</button></div>
-    </details>
-  </div>`;
+      <div class="actions">
+        <button class="btn sec sm" data-act="edit-ev" data-id="${ev.id}">Edit</button>
+        <button class="btn sec sm" data-act="toggle" data-t="events" data-id="${ev.id}" data-v="${!ev.active}">${ev.active ? "Pause" : "Resume"}</button>
+        <button class="btn sec sm" data-act="del" data-t="events" data-id="${ev.id}">Delete</button>
+      </div>`;
+  return `
+    <div class="card" id="ev_${k}">
+      <div class="card-head" id="evhead_${k}">${head}</div>
+      <div class="scroll"><table class="stack">
+        <thead><tr><th style="width:1%">Send</th><th>Message</th><th style="width:1%">Status</th><th style="width:1%"></th></tr></thead>
+        <tbody>${msgRows(list, k)}</tbody>
+      </table></div>
+      <div class="add-msg" id="add_${k}">
+        <button class="btn sec sm" data-act="add-msg" data-ev="${ev.id ?? ""}" data-k="${k}">+ Add message</button>
+      </div>
+    </div>`;
+}
+function renderEvents() {
+  const general = MSGS.filter(m => m.event_id == null);
+  const html = EVENTS.map(ev => eventCard(ev, MSGS.filter(m => m.event_id === ev.id)));
+  if (general.length) html.push(eventCard({ id: null, general: true }, general));
+  $("eventsList").innerHTML = html.join("") || `<div class="card"><div class="empty">No events yet. Click “New event” to create one.</div></div>`;
 }
 
-const MSGS = {}, EVENTS = {};
-
-// ---------- EDIT MESSAGE ----------
-window.editMsg = (id) => {
-  const m = MSGS[id], el = $("msg_" + id);
-  const fixed = !!m.fixed_time_ist;
-  const h = Math.floor((m.offset_minutes || 0) / 60), mi = (m.offset_minutes || 0) % 60;
-  el.style.display = "block";
-  el.innerHTML = `
-    <label>Message (max 200 characters)</label>
-    <textarea id="em_${id}" maxlength="200">${esc(m.message)}</textarea>
-    <div class="row">
-      <div><label>When to send?</label>
-        <select id="etype_${id}" onchange="eswap(${id})" style="width:100%;padding:9px;border-radius:8px;border:1px solid #ccc">
-          <option value="offset" ${fixed ? "" : "selected"}>After live starts</option>
-          <option value="fixed" ${fixed ? "selected" : ""}>At a fixed time</option>
-        </select></div>
-      <div id="eoff_${id}" class="row" style="gap:6px;${fixed ? "display:none" : ""}">
-        <div><label>Hours</label><input type="number" id="eh_${id}" value="${h}" min="0" /></div>
-        <div><label>Minutes</label><input type="number" id="emi_${id}" value="${mi}" min="0" max="59" /></div>
-        <div><label>Repeat every (min)</label><input type="number" id="er_${id}" value="${m.repeat_every_minutes ?? ""}" placeholder="empty = once" min="5" /></div>
-      </div>
-      <div id="efix_${id}" style="${fixed ? "" : "display:none"}"><label>Time (IST)</label><input type="time" id="eft_${id}" value="${(m.fixed_time_ist || "20:30").slice(0,5)}" /></div>
-    </div>
-    <div style="margin-top:10px;display:flex;gap:8px">
-      <button onclick="saveMsg(${id})">Save</button>
-      <button class="ghost" onclick="loadAll()">Cancel</button>
-    </div>`;
-};
-window.eswap = (id) => {
-  const fixed = $("etype_" + id).value === "fixed";
-  $("eoff_" + id).style.display = fixed ? "none" : "flex";
-  $("efix_" + id).style.display = fixed ? "block" : "none";
-};
-window.saveMsg = async (id) => {
-  const message = $("em_" + id).value.trim();
-  if (!message) return toast("Please write a message");
-  const row = { message, name: message.slice(0, 40), offset_minutes: null, repeat_every_minutes: null, fixed_time_ist: null };
-  if ($("etype_" + id).value === "fixed") row.fixed_time_ist = $("eft_" + id).value;
-  else {
-    row.offset_minutes = (+$("eh_" + id).value || 0) * 60 + (+$("emi_" + id).value || 0);
-    const r = +$("er_" + id).value; if (r) row.repeat_every_minutes = r;
+/* ---------------- Actions (one delegated handler) ---------------- */
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.dataset.act === "type") {
+    const id = t.dataset.form, fixed = t.value === "fixed";
+    document.querySelectorAll("." + id + "_off").forEach(x => x.classList.toggle("hidden", fixed));
+    document.querySelectorAll("." + id + "_fix").forEach(x => x.classList.toggle("hidden", !fixed));
   }
-  const { error } = await sb.from("link_schedules").update(row).eq("id", id);
-  if (error) return toast(error.message);
-  toast("Message updated ✅"); loadAll();
-};
+});
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b || b.tagName === "SELECT") return;
+  const act = b.dataset.act, id = b.dataset.id ? +b.dataset.id : null;
 
-// ---------- EDIT EVENT ----------
-window.editEvent = (id) => {
-  const ev = EVENTS[id], el = $("evhead_" + id);
-  el.style.display = "block";
-  el.innerHTML = `
-    <label>Event name</label><input type="text" id="en_${id}" value="${esc(ev.name)}" />
-    <label>Days</label>
-    <div class="days">${DAYS.map((d, i) => `<label><input type="checkbox" class="ed_${id}" value="${i}" ${ev.days_of_week.includes(i) ? "checked" : ""}/> ${d}</label>`).join("")}</div>
-    <div class="row">
-      <div><label>Live start time (IST)</label><input type="time" id="et_${id}" value="${ev.start_time_ist.slice(0,5)}" /></div>
-      <div><label>± Minutes</label><input type="number" id="ew_${id}" value="${ev.window_minutes}" min="5" /></div>
-      <div><label>Title keyword (optional)</label><input type="text" id="ek_${id}" value="${esc(ev.title_keyword || "")}" /></div>
-    </div>
-    <div style="margin-top:10px;display:flex;gap:8px">
-      <button onclick="saveEvent(${id})">Save</button>
-      <button class="ghost" onclick="loadAll()">Cancel</button>
-    </div>`;
-};
-window.saveEvent = async (id) => {
-  const days = [...document.querySelectorAll(".ed_" + id + ":checked")].map(x => +x.value);
-  const name = $("en_" + id).value.trim();
-  if (!name) return toast("Please enter an event name");
-  if (!days.length) return toast("Please select at least one day");
-  const { error } = await sb.from("events").update({
-    name, days_of_week: days, start_time_ist: $("et_" + id).value,
-    window_minutes: +$("ew_" + id).value || 60,
-    title_keyword: $("ek_" + id).value.trim() || null,
-  }).eq("id", id);
-  if (error) return toast(error.message);
-  toast("Event updated ✅"); loadAll();
-};
+  if (act === "cancel-ev") { $("newEventCard").classList.add("hidden"); return renderEvents(); }
+  if (act === "cancel-msg") return renderEvents();
 
-window.swap = (k) => {
-  const fixed = $("type_" + k).value === "fixed";
-  $("off_" + k).style.display = fixed ? "none" : "flex";
-  $("fix_" + k).style.display = fixed ? "block" : "none";
-};
-
-window.addMsg = async (eventId, k) => {
-  const message = $("m_" + k).value.trim();
-  if (!message) return toast("Please write a message");
-  const row = { event_id: eventId, message, name: message.slice(0, 40) };
-  if ($("type_" + k).value === "fixed") {
-    row.fixed_time_ist = $("ft_" + k).value;
-  } else {
-    row.offset_minutes = (+$("h_" + k).value || 0) * 60 + (+$("mi_" + k).value || 0);
-    const r = +$("r_" + k).value; if (r) row.repeat_every_minutes = r;
-  }
-  const { error } = await sb.from("link_schedules").insert(row);
-  if (error) return toast(error.message);
-  toast("Message saved ✅"); loadAll();
-};
-
-window.toggle = async (table, id, active) => {
-  const { error } = await sb.from(table).update({ active }).eq("id", id);
-  if (error) return toast(error.message); loadAll();
-};
-// Two-step delete (browser popups can be blocked): 1st click asks, 2nd click deletes
-window.del = async (table, id, btn) => {
-  if (!btn.dataset.armed) {
-    btn.dataset.armed = "1";
-    btn.textContent = table === "events" ? "Delete event + messages?" : "Confirm delete?";
-    btn.style.background = "#e62117"; btn.style.color = "#fff"; btn.style.borderColor = "#e62117";
-    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "🗑"; btn.removeAttribute("style"); } }, 4000);
+  if (act === "edit-ev") {
+    const ev = EVENTS.find(x => x.id === id);
+    $("evhead_" + id).innerHTML = `<div style="width:100%">${eventForm(ev, "eev" + id)}</div>`;
     return;
   }
-  const { error } = await sb.from(table).delete().eq("id", id);
-  if (error) return toast(error.message);
-  toast("Deleted ✅"); loadAll();
-};
+  if (act === "save-ev") {
+    const row = readEventForm(b.dataset.form);
+    if (!row.name) return toast("Please enter an event name");
+    if (!row.days_of_week.length) return toast("Please select at least one day");
+    const q = id ? sb.from("events").update(row).eq("id", id) : sb.from("events").insert(row);
+    const { error } = await q;
+    if (error) return toast(error.message);
+    $("newEventCard").classList.add("hidden");
+    toast(id ? "Event updated ✅" : "Event created ✅"); return loadEvents();
+  }
+  if (act === "add-msg") {
+    const k = b.dataset.k;
+    $("add_" + k).innerHTML = msgForm({ event_id: b.dataset.ev ? +b.dataset.ev : null }, "nm" + k);
+    $("nm" + k + "_text").focus(); return;
+  }
+  if (act === "edit-msg") {
+    const m = MSGS.find(x => x.id === id);
+    $("mrow_" + id).outerHTML = `<tr class="edit-row" id="mrow_${id}"><td colspan="4">${msgForm(m, "em" + id)}</td></tr>`;
+    return;
+  }
+  if (act === "save-msg") {
+    const row = readMsgForm(b.dataset.form);
+    if (!row.message) return toast("Please write a message");
+    let q;
+    if (id) q = sb.from("link_schedules").update(row).eq("id", id);
+    else q = sb.from("link_schedules").insert({ ...row, event_id: b.dataset.ev ? +b.dataset.ev : null });
+    const { error } = await q;
+    if (error) return toast(error.message);
+    toast(id ? "Message updated ✅" : "Message added ✅"); return loadEvents();
+  }
+  if (act === "toggle") {
+    const { error } = await sb.from(b.dataset.t).update({ active: b.dataset.v === "true" }).eq("id", id);
+    if (error) return toast(error.message); return loadEvents();
+  }
+  if (act === "del") {
+    // Two-step delete (browser pop-ups can be blocked)
+    if (!b.dataset.armed) {
+      b.dataset.armed = "1"; b.classList.add("danger-armed");
+      b.textContent = b.dataset.t === "events" ? "Confirm: delete event + messages" : "Confirm delete";
+      setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.classList.remove("danger-armed"); b.textContent = "Delete"; } }, 5000);
+      return;
+    }
+    const { error } = await sb.from(b.dataset.t).delete().eq("id", id);
+    if (error) return toast(error.message);
+    toast("Deleted ✅"); return loadEvents();
+  }
+});
 
-async function loadLog() {
-  const { data, error } = await sb.from("sent_log").select("sent_at, slot, link_schedules(message)").order("sent_at", { ascending: false }).limit(15);
-  if (error) return ($("log").textContent = error.message);
-  $("log").innerHTML = data.length
-    ? `<table><tr><th>When</th><th>Message</th></tr>${data.map(r => `<tr><td>${new Date(r.sent_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td><td>${esc(r.link_schedules?.message)}</td></tr>`).join("")}</table>`
-    : "No messages sent yet.";
+/* ---------------- Logs ---------------- */
+async function loadLogs() {
+  $("logRows").innerHTML = `<tr><td colspan="5" class="empty">Loading…</td></tr>`;
+  const { data, error } = await sb.from("bot_log").select("*").order("created_at", { ascending: false }).limit(200);
+  if (error) { $("logRows").innerHTML = `<tr><td colspan="5" class="empty err">${esc(error.message)}</td></tr>`; return; }
+  LOGS = data; renderLogs();
 }
+function renderLogs() {
+  const rows = LOGS.filter(l => logFilter === "all" || l.status === logFilter);
+  if (!rows.length) { $("logRows").innerHTML = `<tr><td colspan="5" class="empty">${LOGS.length ? "Nothing in this filter." : "No activity yet. Logs appear here when the bot sends a message or hits an error."}</td></tr>`; return; }
+  const label = { sent: "Sent", failed: "Failed", error: "Error" };
+  $("logRows").innerHTML = rows.map(l => `
+    <tr>
+      <td class="nowrap">${fmtDate(l.created_at)}</td>
+      <td class="nowrap"><span class="badge b-${l.status}">${label[l.status] || esc(l.status)}</span></td>
+      <td data-l="Event">${esc(l.event_name || "—")}</td>
+      <td class="msgtext">${l.message ? esc(l.message) : ""}${l.error ? `<div class="err">${esc(l.error)}</div>` : ""}</td>
+      <td data-l="Live">${l.broadcast_id ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(l.broadcast_id)}" target="_blank" rel="noopener">${esc(l.broadcast_title || "Open live")}</a>` : "—"}</td>
+    </tr>`).join("");
+}
+$("logFilters").addEventListener("click", (e) => {
+  const c = e.target.closest(".chip"); if (!c) return;
+  logFilter = c.dataset.f;
+  document.querySelectorAll("#logFilters .chip").forEach(x => x.classList.toggle("on", x === c));
+  renderLogs();
+});
+$("refreshLogs").onclick = () => { loadLogs(); loadStatus(); };
 
 init();
+}
 </script>
 </body>
 </html>
