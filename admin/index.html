@@ -156,7 +156,7 @@ function eventCard(ev, msgs) {
       <div class="actions">
         <button class="ghost small" onclick="editMsg(${m.id})">✏️ Edit</button>
         <button class="ghost small" onclick="toggle('link_schedules',${m.id},${!m.active})">${m.active ? "Pause" : "Resume"}</button>
-        <button class="ghost small" onclick="del('link_schedules',${m.id})">🗑</button>
+        <button class="ghost small" onclick="del('link_schedules',${m.id},this)">🗑</button>
       </div></div>`;
   }).join("") || `<div class="msg hint">No messages yet.</div>`;
 
@@ -168,7 +168,7 @@ function eventCard(ev, msgs) {
       ${ev.general ? "" : `<div class="actions">
         <button class="ghost small" onclick="editEvent(${ev.id})">✏️ Edit</button>
         <button class="ghost small" onclick="toggle('events',${ev.id},${!ev.active})">${ev.active ? "Pause" : "Resume"}</button>
-        <button class="ghost small" onclick="del('events',${ev.id})">🗑</button></div>`}
+        <button class="ghost small" onclick="del('events',${ev.id},this)">🗑</button></div>`}
     </div>
     ${list}
     <details>
@@ -298,10 +298,18 @@ window.toggle = async (table, id, active) => {
   const { error } = await sb.from(table).update({ active }).eq("id", id);
   if (error) return toast(error.message); loadAll();
 };
-window.del = async (table, id) => {
-  if (!confirm(table === "events" ? "Delete this event and all its messages?" : "Delete this message?")) return;
+// Two-step delete (browser popups can be blocked): 1st click asks, 2nd click deletes
+window.del = async (table, id, btn) => {
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = "1";
+    btn.textContent = table === "events" ? "Delete event + messages?" : "Confirm delete?";
+    btn.style.background = "#e62117"; btn.style.color = "#fff"; btn.style.borderColor = "#e62117";
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "🗑"; btn.removeAttribute("style"); } }, 4000);
+    return;
+  }
   const { error } = await sb.from(table).delete().eq("id", id);
-  if (error) return toast(error.message); loadAll();
+  if (error) return toast(error.message);
+  toast("Deleted ✅"); loadAll();
 };
 
 async function loadLog() {
