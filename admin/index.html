@@ -48,6 +48,13 @@
   @keyframes pulse { 50% { opacity:.35; } }
   .status .sep { width:1px; height:18px; background:var(--line); }
   .status small { color:var(--ink2); }
+  .yt { display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; margin-bottom:12px; }
+  .yt .ico { width:36px; height:36px; border-radius:8px; background:#fee2e2; display:grid; place-items:center; flex:none; }
+  .yt .ico svg { width:18px; height:18px; fill:var(--red); }
+  .yt .txt { flex:1; min-width:180px; }
+  .yt .txt b { display:block; }
+  .yt .txt small { color:var(--ink2); }
+  .yt.warn { border-color:#fca5a5; background:var(--redbg); }
 
   /* ---------- Controls ---------- */
   .btn { display:inline-flex; align-items:center; gap:6px; border:1px solid transparent; background:var(--red); color:#fff; border-radius:8px; padding:9px 14px; font-weight:600; cursor:pointer; white-space:nowrap; }
@@ -176,6 +183,12 @@
 
   <main>
     <!-- Bot status -->
+    <!-- YouTube connection -->
+    <div class="yt" id="ytCard">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M23 7.2a3 3 0 0 0-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 0 0 1 7.2 31 31 0 0 0 .5 12a31 31 0 0 0 .5 4.8 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 0 0 2.1-2.1 31 31 0 0 0 .5-4.8 31 31 0 0 0-.5-4.8zM9.8 15.1V8.9l5.8 3.1-5.8 3.1z"/></svg></div>
+      <div class="txt"><b id="ytTitle">YouTube channel</b><small id="ytSub">Checking…</small></div>
+      <button class="btn sm" id="ytBtn">Connect YouTube</button>
+    </div>
     <div class="status" id="statusBar">
       <span class="dot" id="stDot"></span><b id="stText">Checking bot…</b>
       <span class="sep"></span><small id="stRun"></small>
@@ -222,8 +235,10 @@
 
 <script>
 {
-const SUPABASE_URL = "https://uamwiqmnjbjthjyggapj.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVhbXdpcW1uamJqdGhqeWdnYXBqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDAwMzIsImV4cCI6MjExMjI3NjAzMn0.TccODpZrJnLdjHhWgyysFmcr8fMmk4EsZ6Y-_78KNJE";
+const SUPABASE_URL = "https://hlccvxxyjfkvbxjzhkcv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_KjYPOGBcEZafHqv3KYuDGQ_E8Hn_bL1";
+const GOOGLE_CLIENT_ID = "278932680280-6lash5dq80k3so3um6qnp2n3uk3nico5.apps.googleusercontent.com";
+const REDIRECT_URI = "https://teamimk.github.io/yt-live-link-bot/admin/";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 window.sb = sb;
 
@@ -254,6 +269,7 @@ async function init() {
   if (!session) return;
   $("who").textContent = session.user.email;
   route(); loadStatus(); loadEvents();
+  handleOAuthReturn().then(loadYt);
 }
 $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -522,6 +538,60 @@ $("logFilters").addEventListener("click", (e) => {
   renderLogs();
 });
 $("refreshLogs").onclick = () => { loadLogs(); loadStatus(); };
+
+/* ---------------- YouTube connection ---------------- */
+async function callYt(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(SUPABASE_URL + "/functions/v1/yt-oauth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: "Bearer " + (session?.access_token || "") },
+    body: JSON.stringify(body),
+  });
+  const j = await r.json().catch(() => ({ error: "Server error (" + r.status + ")" }));
+  if (!r.ok) throw new Error(j.error || ("Error " + r.status));
+  return j;
+}
+async function loadYt() {
+  const card = $("ytCard");
+  try {
+    const s = await callYt({ action: "status" });
+    card.classList.toggle("warn", !s.connected);
+    $("ytTitle").textContent = s.connected ? "YouTube: " + (s.channel_title || "connected") : "YouTube not connected";
+    $("ytSub").textContent = s.connected
+      ? "Connected " + fmtDate(s.connected_at) + (s.connected_by ? " by " + s.connected_by : "") + " · bot posts as this channel"
+      : "Connect the channel the bot should post as (e.g. Mitesh Khatri).";
+    $("ytBtn").textContent = s.connected ? "Reconnect" : "Connect YouTube";
+    $("ytBtn").className = s.connected ? "btn sec sm" : "btn sm";
+  } catch (e) {
+    card.classList.add("warn");
+    $("ytTitle").textContent = "YouTube status unavailable";
+    $("ytSub").textContent = e.message;
+  }
+}
+$("ytBtn").onclick = () => {
+  const state = crypto.getRandomValues(new Uint32Array(4)).join("-");
+  try { sessionStorage.setItem("yt_oauth_state", state); } catch {}
+  const p = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: "code",
+    scope: "https://www.googleapis.com/auth/youtube.force-ssl",
+    access_type: "offline", prompt: "select_account consent", state,
+  });
+  location.href = "https://accounts.google.com/o/oauth2/v2/auth?" + p.toString();
+};
+async function handleOAuthReturn() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return;
+  const clean = () => history.replaceState(null, "", location.pathname + location.hash);
+  if (q.get("error")) { clean(); toast("YouTube connect cancelled"); return; }
+  let saved = null; try { saved = sessionStorage.getItem("yt_oauth_state"); } catch {}
+  if (saved && saved !== q.get("state")) { clean(); toast("Connect failed: please try again"); return; }
+  $("ytSub").textContent = "Connecting…";
+  try {
+    const r = await callYt({ action: "exchange", code: q.get("code"), redirect_uri: REDIRECT_URI });
+    toast("Connected to " + r.channel_title + " ✅");
+  } catch (e) { toast("Connect failed: " + e.message); }
+  clean(); loadYt(); loadStatus();
+}
 
 init();
 }
